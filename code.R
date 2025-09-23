@@ -9,15 +9,13 @@ p_load(irr,stringr,caret,pROC,measures,glmnet,scales,rms,ResourceSelection
        ,survival,survMisc,survminer,forestplot,cmprsk,rmda,MASS
        ,remotes,jskm,ggradar
        ,limma
-       # ,My.stepwise
 )
 
 ######################################### CNS4 GBM   ################################
 
 TCGA_analysis <- read.csv("CNS4_Treg_TCGA_analysis.csv",row.names = 1)
 colnames(TCGA_analysis)
-var1=c("Age","Gender","KPS","Radiation",             
-       "Chemotherapy","Treg" )
+var1 <- names(TCGA_analysis)[c(1:6)]
 for(i in var1){
   TCGA_analysis[,i]=as.factor(TCGA_analysis[,i])
 } 
@@ -292,8 +290,7 @@ if(T){
 TCGA_analysis <- read.csv("CNS4_Treg_TCGA_analysis.csv",row.names = 1)
 colnames(TCGA_analysis)
 TCGA_analysis <- subset(TCGA_analysis,TCGA_analysis$Radiation=="YES");dim(TCGA_analysis)
-str(TCGA_analysis)
-var1=c("Age","Gender","KPS","Chemotherapy","Treg" )
+var1 <- names(TCGA_analysis)[c(1:3,5:6)]
 for(i in var1){
   TCGA_analysis[,i]=as.factor(TCGA_analysis[,i])
 } 
@@ -307,16 +304,6 @@ OUTtab$Table
 print(OUTtab$Table, quote = T)
 write.csv(OUTtab$Table,file=paste0(A,"_Baseline data three-line table.csv"),row.names = F)
 
-######################################### Kaplan-Meier curve  ################################
-if(T){
-  KMdata=TCGA_analysis;dim(KMdata) 
-  KMdata$Treg = relevel(KMdata$Treg,"Low")
-  var1=c("Age","Gender","KPS","Chemotherapy","Treg")
-  yname1="time"
-  yname2="status"
-  model2=paste0("Surv(",yname1,",",yname2,")~",var1[1])
-  #KM(KMdata,var1,A=A,po=c(55,0.25),lo = c(0.70,0.63),break.time.by =12 )  
-}
 
 ######################################### COX analysis  ################################
 
@@ -486,8 +473,7 @@ if(T){
 TCGA_analysis <- read.csv("CNS5_Treg_TCGA_analysis.csv",row.names = 1)
 colnames(TCGA_analysis)
 TCGA_analysis <- subset(TCGA_analysis,TCGA_analysis$Radiation=="YES");dim(TCGA_analysis)
-str(TCGA_analysis)
-var1=c("Age","Gender","KPS","Chemotherapy","Treg" )
+var1 <- names(TCGA_analysis)[c(1:3,5:6)]
 for(i in var1){
   TCGA_analysis[,i]=as.factor(TCGA_analysis[,i])
 } 
@@ -501,16 +487,6 @@ OUTtab$Table
 print(OUTtab$Table, quote = T)
 write.csv(OUTtab$Table,file=paste0(A,"_Baseline data three-line table.csv"),row.names = F)
 
-######################################### Kaplan-Meier curve  ################################
-if(T){
-  KMdata=TCGA_analysis;dim(KMdata) 
-  KMdata$Treg = relevel(KMdata$Treg,"Low")
-  var1=c("Age","Gender","KPS","Chemotherapy","Treg")
-  yname1="time"
-  yname2="status"
-  model2=paste0("Surv(",yname1,",",yname2,")~",var1[1])
-  KM(KMdata,var1,A=A,po=c(55,0.25),lo = c(0.70,0.63),break.time.by =12 )  
-}
 
 ######################################### COX analysis  ################################
 
@@ -673,10 +649,186 @@ if(T){
   }
   
 }
+######################################### CNS5 FJMU Radiation subgroup   ################################
+FJMU_analysis <- read.csv("CNS5-FJMU-Treg-analysis.csv",row.names = 1)
+colnames(FJMU_analysis)
+var1 <- names(FJMU_analysis)[c(1:10)]
+yname1 <- "Survival.time"
+yname2 <-"Outcome"
+for(i in colnames(FJMU_analysis)){
+  if(is.character(FJMU_analysis[,i])){FJMU_analysis[,i]=as.factor(FJMU_analysis[,i])}
+}
+#########################################    baseline  #################################
+library(CBCgrps)
+A="FJMU"
+OUTtab<-twogrps(FJMU_analysis[,var1],gvar ="Treg",ShowStatistic=T,cat.rd = 2)
+OUTtab$Table
+print(OUTtab$Table, quote = T)
+write.csv(OUTtab$Table,file=paste0(A,"_Baseline data three-line table.csv"),row.names = F)
+######################################### COX analysis  ################################
+if(T){
+  names<-xvname1<-var1
+  xvname2<-""
+  data=FJMU_analysis
+  surv<-paste0("Surv(",yname1,",",yname2,")~")
+  univarcox<- function(x){
+    if(x %in% xvname1 ){
+      if (length(table(data[,x]))>5){
+        characteristics=x
+      }
+      else{
+        data[,colnames(data)==x]<-factor(data[,colnames(data)==x])
+        category<-levels(data[,colnames(data)==x])
+        characteristics<-c()
+        for(i in 2:length(category)){
+          characteristics[i-1]<-paste0(x,": ",category[i]," vs. ",category[1])
+        }
+      }
+    }
+    surv<-paste0("Surv(",yname1,",",yname2,")~")
+    formu<-as.formula(paste0(surv,x))
+    unicox<-coxph(formu,data=data)
+    unisum<-summary(unicox)
+    HR<-round(unisum$coefficients[,2],3)
+    Pvalue<-unisum$coefficients[,5]
+    lower<-round(unisum$conf.int[,"lower .95"],3)
+    upper<-round(unisum$conf.int[,"upper .95"],3)
+    CI95<-paste0(round(unisum$conf.int[,c(3,4)],3),collapse = '-') 
+    univarcox<-data.frame("names"=x,
+                          'Characteristics'=characteristics,
+                          'HazardRatio'=HR,
+                          'lower'=lower,
+                          'upper'=upper,
+                          'Pvalue'=ifelse(Pvalue < 0.001, "< 0.001", round(Pvalue,3)))
+    return(univarcox)
+  }
+  (variable_names<-c(xvname1))
+  univar<-lapply(variable_names,univarcox)
+  univartable<-do.call(rbind,lapply(univar,data.frame))
+  univartable$`HR(95%CI)`<-paste0(univartable$HazardRatio,'(',univartable$lower,"-",univartable$upper,')')
+  univartable2<-dplyr::select(univartable,names,Characteristics,`HR(95%CI)`,Pvalue)
+}
+
+if(T){
+  characteristics<-c()
+  characteristics2<-c()
+  for (x in names) {
+    if(x %in% xvname1 ){
+      if (length(table(data[,x]))>5){
+        characteristics=x
+      }
+      else{
+        category<-levels(data[,colnames(data)==x])
+        characteristics<-c()
+        for(i in 2:length(category)){
+          characteristics[i-1]<-paste0(x,": ",category[i]," vs. ",category[1])
+        }
+      }
+    }
+    characteristics2<-append(characteristics2,characteristics)
+  }
+}
+if(T){
+surv<-paste0("Surv(",yname1,",",yname2,")~")
+(form<-as.formula(paste0(surv,paste0(names,collapse = '+'))))
+multicox<-coxph(formula = form,data = data)
+multisum<-summary(multicox)
+muHR<-round(multisum$coefficients[,2],3)
+muPvalue<-multisum$coefficients[,5]
+muCIdown<-round(multisum$conf.int[,3],3)
+muCIup<-round(multisum$conf.int[,4],3)
+muCI<-paste0(muCIdown,'-',muCIup)
+multicox<-data.frame(
+  'Characteristics'=characteristics2,
+  'HazardRatio'=muHR,
+  'lower'=muCIdown,
+  'upper'=muCIup,
+  'Pvalue'=ifelse(muPvalue < 0.001, "< 0.001", round(muPvalue,3)))
+rownames(multicox)<-NULL
+multicox$`HR(95%CI)`<-paste0(multicox$HazardRatio,'(',multicox$lower,"-",multicox$upper,')')
+multicox2<-dplyr::select(multicox,Characteristics,`HR(95%CI)`,Pvalue)
+}
+
+if(T){
+  uni_multi<-dplyr::full_join(univartable2,multicox2,by="Characteristics")
+  uni_multi$characteristics <- as.character(uni_multi$Characteristics)
+  uni_multi2<-uni_multi[,2:6]
+  table_subtitle <- c(NA,"HR (95% CI)","P value","HR (95% CI)","P value")
+  comtable<-rbind(table_subtitle,uni_multi2,stringsAsFactors = F)
+  colnames(comtable)<-c("","Univariate analysis","","Multivariate analysis","")
+  comtable[is.na(comtable)] <- ""
+  str(comtable)
+}
+write.csv(comtable,"Uni_and_Multivariate.csv", quote = F, row.names = F)#   ### 森林图
+
+
+if(T){
+  forest<-dplyr::full_join(univartable,multicox,by="Characteristics")
+  forest[is.na(forest$`HR(95%CI).y`),"HR(95%CI).y"]<- ""
+  forest[is.na(forest$HazardRatio.y),"HazardRatio.y"]<- 1
+  forest
+  forest2<-forest[,2:12]
+  for(i in 1:length(xvname1)){
+    
+    forest2=rbind(forest2[1:min(grep(xvname1[i],forest2[,1]))-1,],
+                  c(xvname1[i],rep("",ncol(forest2)-1)),
+                  forest2[min(grep(xvname1[i],forest2[,1])):nrow(forest2),])
+    
+  }
+  row_name1 <- cbind(c("Characteristics", forest2$Characteristics),c("Unadj.HR(95%CI)",forest2$`HR(95%CI).x`),c("P value", forest2$Pvalue.x))
+  
+  tmp=str_split(row_name1[,1],": ",simplify = T)
+  tmp[tmp[,2]!="",1]=tmp[tmp[,2]!="",2]
+  row_name1[,1]=tmp[,1]
+  row_name2 <- cbind(c("Adj.HR(95%CI)",forest2$`HR(95%CI).y`),c("P value", forest2$Pvalue.y))
+  forest3 <- rbind(rep(NA, 11), forest2)
+  forest3$HazardRatio.x<-as.numeric(forest3$HazardRatio.x)
+  forest3$lower.x<-as.numeric(forest3$lower.x)
+  forest3$upper.x<-as.numeric(forest3$upper.x)
+  
+  forest3$HazardRatio.y<-as.numeric(forest3$HazardRatio.y)
+  forest3$lower.y<-as.numeric(forest3$lower.y)
+  forest3$upper.y<-as.numeric(forest3$upper.y)
+}
+
+if(T){
+  pdf(file=paste0("Forestplot_multivariate.pdf"),onefile = FALSE,
+      width = 22,             
+      height =10,family="serif") 
+  grid.newpage()
+  borderWidth <- unit(4, "pt")
+  width <- unit(convertX(unit(1, "npc") - borderWidth, unitTo = "npc", valueOnly = TRUE)/2, "npc")
+  
+  pushViewport(viewport(layout = grid.layout(nrow=1, ncol=3,widths = unit.c(width,borderWidth,width/2))))
+  
+  pushViewport(viewport(layout.pos.col = 1))
+  
+  p=ForestPlot(labeltext = row_name1,
+               new_page = F,
+               graph.pos = 4,
+               MLU=forest3[,c("HazardRatio.x", "lower.x", "upper.x")],
+               text_cex = c(1.3,1.5,1.4),
+               is.summary=c(T,grepl("ref=",row_name1[,1])[2:nrow(row_name1)]))
+  print(p)
+  upViewport()
+  
+  pushViewport(viewport(layout.pos.col = 3))
+  
+  p1=ForestPlot(labeltext = row_name2,
+                new_page = F,
+                graph.pos = 2,
+                MLU=forest3[,c("HazardRatio.y", "lower.y", "upper.y")],
+                text_cex = c(1.3,1.5,1.4),
+                is.summary=c(T,grepl("ref=",row_name1[,1])[2:nrow(row_name1)]))
+  print(p1) 
+  dev.off()
+}
 
 ######################################### radiomics  ################################
 
 rm(list=ls())
+getwd()
+
 path_data="E:\\01-data"
 path_r="E:\\02-result"
 setwd(path_r)
@@ -685,31 +837,17 @@ target.gene="Treg"
 A='OS'  
 path_result=paste0(cancer,'_',
                    A,'_',target.gene,
-                   "_Radiomics1");path_result
+                   "_Radiomics");path_result
 path=paste0(path_r,"\\",path_result)
 if(!file.exists(path_result)){dir.create(path_result);setwd(path)
 }else{setwd(path)}
-pathF=paste0(path,"\\Data")
-if(!file.exists("Data")){dir.create("Data")}
+pathF=paste0(path,"\\code")
+if(!file.exists("code")){dir.create("code")}
 
-#所需数据的文件名
-inputFile_FJMU='01-20240819-FJMU-features-1967.csv'
-inputFile_FJMU_sec='01-20220723-FJMU_features_sec_1967.csv'
-inputFile_FJMU_clinic="01-20240819-FJMU-clinical.csv"
-inputFile_TCGA_features="02-GBM_lGG_T1C_first_all_326.csv"
-inputFile_TCGA_clinic="02-20240819-TCGA-GBM-clinical.csv"
-inputFile_TCGA_OS="03-GBM_LGG_group_295-TCGA-RS.csv"
-inputFile_ZJMU_features="04-20240603-ZJU-features-1967.csv"
-inputFile_ZJMU_clinic="04-20240630-ZJU-clinical.csv"
-inputFile_MICE_features="05-20240825-MICE-features.xlsx"
-
-
-#新建输出文件夹
 setwd(path)
 file_names=c("1-data","2-ICC"
-             ,"3-Preprocessing"
-             ,"4-feature Extraction"
-             ,"5-Model Building","6-Evaluation")
+             ,"3-feature Extraction"
+             ,"4-Model Building","5-Evaluation","6-RS-Prognosis analysis")
 path_files=c()
 for (file_name in file_names){
   path_file=paste0(path,"\\",file_name)
@@ -730,49 +868,8 @@ p_load(irr,stringr,caret,pROC,measures,glmnet,scales,rms,ResourceSelection
 
 if(T){
   setwd(path_data)
-  FJMU_features <- read.csv(inputFile_FJMU,header=T,check.names=F,row.names = 1) 
-  colnames(FJMU_features) <- gsub("-","_",colnames(FJMU_features))
-  FJMU_clinic <- read.csv(inputFile_FJMU_clinic,header=T,check.names=F,row.names = 1) 
-  names(FJMU_clinic)
-  selected_columns <- c("Treg_cat", "Age", "Gender", "EOR", "Epilepsy", "TERT_promoter", 
-                        "ki_67_index", "Location", "Surgery_to_radiotherapy_interval", 
-                        "Survival.time", "Outcome")
-  FJMU_clinic <- FJMU_clinic[selected_columns]
-  names(FJMU_clinic)
-  table(FJMU_clinic$Treg_cat)
-  FJMU_clinic$Treg_cat <- relevel(as.factor(FJMU_clinic$Treg_cat),"Low");table(FJMU_clinic$Treg_cat)
-  names(FJMU_clinic)[names(FJMU_clinic) == "Survival.time"] <- "OS.time"
-  names(FJMU_clinic)[names(FJMU_clinic) == "Outcome"] <- "OS"
-  names(FJMU_clinic)
-  table(FJMU_clinic$Treg_cat)
-  setwd(path_files[1])
-  yname1="OS.time"
-  yname2="OS"
-  surv<-paste0("Surv(",yname1,",",yname2,")~")
-  res <- c(yname1,yname2)
-  var_all = names(FJMU_clinic)
-  for(i in res){var_all = var_all[-which(var_all == i)]}
-  samSample=intersect(rownames(FJMU_features),rownames(FJMU_clinic));length(samSample)  
-  FJMU_intersect_clinic <- FJMU_clinic[samSample,];dim(FJMU_intersect_clinic)
-  FJMU_intersect_features <- FJMU_features[samSample,];dim(FJMU_intersect_features)
-  fit_gene<-coxph(as.formula(paste0(surv, target.gene, '_cat')),data= FJMU_intersect_clinic);fit_gene
-  names(FJMU_intersect_clinic)
-
-  for(i in names(FJMU_intersect_clinic)){
-    if(is.character(FJMU_intersect_clinic[,i])){
-      FJMU_intersect_clinic[,i]=as.factor(FJMU_intersect_clinic[,i])
-    }
-  }
-  str(FJMU_intersect_clinic)
-  setwd(path_files[1])
-  dim(FJMU_intersect_clinic)
-  dim(FJMU_intersect_features)
-  write.csv(FJMU_intersect_clinic,'FJMU_clinic.csv',row.names = T)
-  write.csv(FJMU_intersect_features,'FJMU_features.csv',row.names = T)
-}
-
-if(T){
-  setwd(path_data)
+  inputFile_FJMU='01-20240819-FJMU-features-1967.csv'
+  inputFile_FJMU_sec='01-20220723-FJMU_features_sec_1967.csv'
   feature_A_all <- read.csv(inputFile_FJMU,header=T,check.names=F,row.names=1);dim(feature_A_all)
   colnames(feature_A_all) <- gsub("-","_",colnames(feature_A_all))
   feature_B_all <- read.csv(inputFile_FJMU_sec, header = T,check.names=F, row.names=1);dim(feature_B_all)
@@ -842,7 +939,6 @@ if(T){
   write.csv(feature_ICC,"FJMU_features_ICC.csv",row.names = T)
   
 }
-
 if(T){
   setwd(path_files[1])
   FJMU_clinic <- read.csv('FJMU_clinic.csv', header=TRUE, check.names=FALSE, row.names=1)
@@ -855,41 +951,28 @@ if(T){
   data$label = as.factor(data$label) 
   data$label <- relevel(data$label, ref = "Low")
   table(data$label)
-  n = 167453
-  split_ = 0.7
-  set.seed(n)
-  trainIndex <- createDataPartition(data$label, p = split_,list = FALSE,times = 1)
+  data1 <- read.csv("train.csv",row.names = 1)
+  trainIndex <- rownames(data1)
+  trainIndex
+  data1 <- read.csv("test.csv",row.names = 1)
+  testIndex <- rownames(data1)
+  testIndex
   train=data[trainIndex,];dim(train) 
-  test=data[-trainIndex,];dim(test) 
+  test=data[testIndex,];dim(test) 
   table(train$label)
   table(test$label)
+
   value<- preProcess(train[-1],method = c("center", "scale"))
   train_<-predict(value,train[-1])
   train<-cbind(train[1],train_)
   test_<-predict(value,test[-1]) 
   test<-cbind(test[1],test_)
-  Newdata<-rbind(train,test)
   
-  setwd(path_files[3])
-  write.csv(train,file="train_normalized.csv",row.names = T)
-  write.csv(test,file="test_normalized.csv",row.names = T)
-  write.csv(Newdata,file="train_test_normalized.csv",row.names = T)
-  rt <- FJMU_clinic
-  rt$Group<-1
-  rt$Group[trainIndex]<-0
-  rt$Group<-factor(rt$Group,levels = c(0,1),labels =c("Train","Validation"))
-  names(rt)[1]=target.gene
-  OUTtab<-twogrps(rt,gvar ="Group")
-  print(OUTtab$Table, quote = T)
-  write.csv(OUTtab$Table,file="Three_wire_table_Train&Test.csv",row.names = F)
 }
 
 if(T){
-  setwd(path_files[4])
+  setwd(path_files[1])
   rc=c("#386CB0","#bd3106","#89a6bb","#f19685","#B5b1d1")
-  seed = 167453
-  set.seed(seed)
-  mrmr_n=20
   rt <- train
   rt[1:5,1:5]
   y=rt[,'label'];table(y)
@@ -900,13 +983,13 @@ if(T){
   }
   Data <- mRMR.data(data = data.frame(rt))
   mrmr <-  mRMR.classic("mRMRe.Filter", data = Data, target_indices = 1,
-                        feature_count = mrmr_n);mrmr
+                        feature_count = 20);mrmr
   index=mrmr@filters[[as.character(mrmr@target_indices)]];index
   var_mRMR=names(rt[,c(index)]);var_mRMR
   summary(rt[var_mRMR])
+  
+  setwd(path_files[3])
   write.csv(var_mRMR,'mRMR_feature.csv')
-  rfe_n=c(2:9)
-  set.seed(seed)  
   rt <- train[var_mRMR]
   colnames(rt)
   x=as.matrix(rt)
@@ -920,6 +1003,7 @@ if(T){
                      repeats = 1,
                      verbose = FALSE)
   metric = ifelse(is.factor(y), "Accuracy", "RMSE");metric
+  rfe_n=c(2:9)
   lmProfile <- rfe(x=x, y=y, 
                    sizes = rfe_n,
                    metric = metric,
@@ -938,8 +1022,7 @@ if(T){
 }
 
 if(T){
-  set.seed(seed)  
-  setwd(path_files[5])
+  setwd(path_files[3])
   fitControl <- trainControl(
     method = "CV",
     number = 10,
@@ -949,29 +1032,35 @@ if(T){
   )
   
   rt=train[,c('label',var)]
-  rt$label = factor(rt$label) 
   (formula<-as.formula(paste0('label',"~",paste0(var,collapse = '+'))))
+  
   rf_Fit <- train(
     formula,
     data = rt,
     method = "rf",
     trControl = fitControl,
-    ntree = 100,           
-    maxnodes = 3,         
+    ntree = 100,          
+    maxnodes = 3,        
     nodesize = 5,          
-    metric = "ROC",        
+    metric = "ROC",       
     verbose = FALSE
   )
+
+  rt <- train
   probs <- predict(rf_Fit, newdata = rt, type = "prob")[, 2]  
   rf_roc = roc(rt$label, as.numeric(probs), direction = "<")
   rf_auc = round(rf_roc$auc, 3)
   print(paste('FJMU_train_rf:', rf_auc))
+  probs
+
   probs_ <- predict(rf_Fit, newdata = test, type = "prob")[, 2]  
   rf_roc_ = roc(test$label, as.numeric(probs_), direction = "<")
   rf_auc_ = round(rf_roc_$auc, 3)
+  setwd(path_files[3])
   print(paste('FJMU_test_rf:', rf_auc_))
+  probs_
 
-if(T){
+  if(T){
   Feature_lollipop <- function(data, name, colors, width, height) {
     data$Feature <- rownames(data)
     data <- data[order(data[,1]), ]
@@ -1009,6 +1098,7 @@ if(T){
   
 }
 if(T){
+  setwd(path_files[4])
   vimp <- caret::varImp(rf_Fit, scale = FALSE); vimp
   plot(vimp)
   name = target.gene
@@ -1025,7 +1115,7 @@ if(T){
 }
 
 if(T){
-  setwd(path_files[6])
+  setwd(path_files[5])
   target.gene_cat= paste0(target.gene,'_cat');target.gene_cat
   name=paste0(target.gene_cat,'_RS')
   figure.seed = 668
@@ -1126,58 +1216,31 @@ if(T){
   }
   if(T){
     probs
-    rt=train
+    rt <- train
     rt$label=gsub('Low',0,rt$label)
     rt$label=gsub('High',1,rt$label)
-    rt$label
+    table(rt$label)
     roc(rt$label,as.numeric(unlist(probs)))
     
     probs_
     rt_=test
     rt_$label=gsub('Low',0,rt_$label)
     rt_$label=gsub('High',1,rt_$label)
-    rt_$label
+    table(rt_$label)
     roc(rt_$label ,as.numeric(unlist(probs_)))
     library(tdROC)
+    setwd(path_files[5])
     ROC_train_vali_result=ROC_train_test(name,rc3[1:2],
                                          as.numeric(rt$label),as.numeric(unlist(probs)),
                                          as.numeric(rt_$label),as.numeric(unlist(probs_)))
     ROC_train_vali_result$Train_thre
   }
 
-  if(T){
-    rt_train <- read.csv(paste0(name,"_train_labels_probs.csv"),row.names=1)
-    table(rt_train$label)
-    rt_train[1:5,]
-    file_name=paste0(name,"_train_PR")
-    pdf(paste0(file_name,".pdf"),family="serif"
-        , width=5, height=5)
-    file_name <-
-      AUC(obs=rt_train$label,pred=rt_train$prob
-          ,curve = "PR"
-          ,simplif=TRUE,main = "Training PR curve"
-          ,family ='serif'
-          ,curve.col=rc[2],curve.lwd=2
-      )
-    print(file_name)
-    dev.off()
-    rt_vali <- read.csv(paste0(name,"_test_labels_probs.csv"),row.names=1)
-    table(rt_vali$label)
-    file_name=paste0(name,"_test_PR")
-    pdf(paste0(file_name,".pdf"),width = 5,height = 5,family="serif")
-    file_name <-
-      AUC(obs=rt_vali$label,pred=rt_vali$prob
-          ,curve = "PR"
-          ,simplif=TRUE,main = "Validation PR curve"
-          ,family ='serif'
-          ,curve.col=rc[1],curve.lwd=2
-      )
-    print(file_name)
-    dev.off()
-    
-  }
+
   
   if(T){
+    setwd(path_files[5])
+    rt_train <- read.csv(paste0(name,"_train_labels_probs.csv"),row.names=1)
     (form<-as.formula(paste0("label","~",paste0(names(rt_train)[-1],collapse = '+'))))
     ?decision_curve
     
@@ -1194,6 +1257,8 @@ if(T){
   }
   
   if(T){
+    rt_vali <- read.csv(paste0(name,"_test_labels_probs.csv"),row.names=1)
+    rt_train <- read.csv(paste0(name,"_train_labels_probs.csv"),row.names=1)
     (form<-as.formula(paste0("label","~",paste0(names(rt_vali)[-1],collapse = '+'))))
     dca=decision_curve(form,
                        data = rt_vali,family = "binomial",
@@ -1207,3 +1272,612 @@ if(T){
   }
 }
 
+######################################### FJMU RS   ################################
+
+if(T){
+  setwd(path_files[1])
+  KMdata=read.csv("FJMU_data.csv",row.names = 1)
+  mypal = rc
+  for(i in colnames(KMdata)){
+    if(is.character(KMdata[,i])){KMdata[,i]=as.factor(KMdata[,i])}
+  }
+  var1 <- names(KMdata)[c(-10,-11)];var1
+  yname1="OS.time"
+  yname2="OS"
+  model2=paste0("Surv(",yname1,",",yname2,")~",var1[1]);model2
+  KM=function(data,V,x,A=B,po=c(12,0.27),lo=c(0.82,0.83),break.time.by=12){
+    var=V
+    for(i in 1:length(var)){
+      model2<-paste0("Surv(",yname1,",",yname2,")~",var[i])
+      diff <- survdiff(formula(model2),data=data)
+      pValue <- 1-pchisq(diff$chisq,df=1)
+      pValue <- signif(pValue,4)
+      fit <- survfit(formula(model2),data=data)
+      P<-ggsurvplot(fit, 
+                    data=data, 
+                    palette=rc, 
+                    legend=lo,
+                    legend.labs=levels(data[,colnames(data)==var[i]]), 
+                    legend.title=var[i], 
+                    conf.int = F,
+                    conf.int.style="ribbon",
+                    pval=paste0("p value:",ifelse(round(pValue,3)<0.001,"< 0.001",round(pValue,3))), 
+                    pval.size=5, 
+                    pval.coord=po,
+                    break.time.by=12,
+                    risk.table = T, 
+                    tables.height = 0.35,
+                    risk.table.title="",
+                    risk.table.col = 'black', 
+                    xlab = "Overall Survival(month)", 
+                    conf.int.alpha=0.1,
+                    cumevents = FALSE,  ncensor.plot = FALSE,
+                    ggtheme = theme_classic2()+
+                      theme(plot.title = element_text(hjust = 0.5, size = 10,face = 'bold',color = 'black'),
+                            axis.title.x = element_text(hjust = 0.5, size = 10,face = 'bold',color = 'black'), 
+                            axis.title.y = element_text(hjust = 0.5, size = 10,face = 'bold',color = 'black'), 
+                            
+                            axis.text = element_text(size = 10, face = 'bold',colour = 'black'),
+                            legend.title = element_text(size = 12,face = 'bold',  colour = 'black'),
+                            legend.text = element_text(size = 12, face = 'bold', colour = 'black'),
+                            legend.background = element_blank(),
+                            legend.key = element_blank(),
+                            legend.key.size = unit(1,'cm')))
+      pdf(file = paste0(var[i],"_KM_",A,".pdf"),onefile = F, width =4.5,             
+          height =4,
+          family="serif")
+      print(P)
+      dev.off()
+      
+    }
+  }
+  setwd(path_files[6])
+  KM(KMdata,var1[1],A = "FJMU",po=c(40,0.5),lo = c(0.8,0.83),break.time.by =40) 
+}
+
+if(T){
+    A = "FJMU"
+    xvname2<-""
+    names<-xvname1<-var1
+    data=KMdata
+    surv<-paste0("Surv(",yname1,",",yname2,")~")
+    if(T){
+      univarcox<- function(x){
+        
+        if(x %in% xvname1 ){
+          if (length(table(data[,x]))>5){
+            characteristics=x
+          }
+          else{
+            data[,colnames(data)==x]<-factor(data[,colnames(data)==x])
+            category<-levels(data[,colnames(data)==x])
+            characteristics<-c()
+            for(i in 2:length(category)){
+              characteristics[i-1]<-paste0(x,": ",category[i]," vs. ",category[1])
+            }
+          }
+        }
+        surv<-paste0("Surv(",yname1,",",yname2,")~")
+        formu<-as.formula(paste0(surv,x))
+        unicox<-coxph(formu,data=data)
+        unisum<-summary(unicox)
+        HR<-round(unisum$coefficients[,2],3)
+        Pvalue<-unisum$coefficients[,5]
+        lower<-round(unisum$conf.int[,"lower .95"],3)
+        upper<-round(unisum$conf.int[,"upper .95"],3)
+        CI95<-paste0(round(unisum$conf.int[,c(3,4)],3),collapse = '-') 
+        univarcox<-data.frame("names"=x,
+                              'Characteristics'=characteristics,
+                              'HazardRatio'=HR,
+                              'lower'=lower,
+                              'upper'=upper,
+                              'Pvalue'=ifelse(Pvalue < 0.001, "< 0.001", round(Pvalue,3)))
+        return(univarcox)
+      }
+      
+      (variable_names<-c(xvname1))
+      univar<-lapply(variable_names,univarcox)
+      univartable<-do.call(rbind,lapply(univar,data.frame))
+      univartable$`HR(95%CI)`<-paste0(univartable$HazardRatio,'(',univartable$lower,"-",univartable$upper,')')
+      univartable2<-dplyr::select(univartable,names,Characteristics,`HR(95%CI)`,Pvalue)
+    }
+    
+    if(T){
+      characteristics<-c()
+      characteristics2<-c()
+      for (x in names) {
+        if(x %in% xvname1 ){
+          if (length(table(data[,x]))>5){
+            characteristics=x
+          }
+          else{
+            data[,colnames(data)==x]<-factor(data[,colnames(data)==x])
+            category<-levels(data[,colnames(data)==x])
+            characteristics<-c()
+            for(i in 2:length(category)){
+              characteristics[i-1]<-paste0(x,": ",category[i]," vs. ",category[1])
+            }
+          }
+        }
+        characteristics2<-append(characteristics2,characteristics)
+      }
+    }
+    surv<-paste0("Surv(",yname1,",",yname2,")~")
+    (form<-as.formula(paste0(surv,paste0(names,collapse = '+'))))
+    multicox<-coxph(formula = form,data = data)
+    multisum<-summary(multicox)
+    muHR<-round(multisum$coefficients[,2],3)
+    muPvalue<-multisum$coefficients[,5]
+    muCIdown<-round(multisum$conf.int[,3],3)
+    muCIup<-round(multisum$conf.int[,4],3)
+    muCI<-paste0(muCIdown,'-',muCIup)
+    multicox<-data.frame(
+      'Characteristics'=characteristics2,
+      'HazardRatio'=muHR,
+      'lower'=muCIdown,
+      'upper'=muCIup,
+      'Pvalue'=ifelse(muPvalue < 0.001, "< 0.001", round(muPvalue,3)))
+    rownames(multicox)<-NULL
+    multicox$`HR(95%CI)`<-paste0(multicox$HazardRatio,'(',multicox$lower,"-",multicox$upper,')')
+    multicox2<-dplyr::select(multicox,Characteristics,`HR(95%CI)`,Pvalue)
+  }
+  if(T){
+    uni_multi<-dplyr::full_join(univartable2,multicox2,by="Characteristics")
+    uni_multi$characteristics <- as.character(uni_multi$Characteristics)
+    uni_multi2<-uni_multi[,2:6]
+    table_subtitle <- c(NA,"HR (95% CI)","P value","HR (95% CI)","P value")
+    comtable<-rbind(table_subtitle,uni_multi2,stringsAsFactors = F)
+    colnames(comtable)<-c("","Univariate analysis","","Multivariate analysis","")
+    comtable[is.na(comtable)] <- ""
+    str(comtable)
+  }
+  write.csv(comtable,file=paste0("Uni_and_Multivariate_",A,".csv"), quote = F, row.names = F)
+  
+  
+  if(T){
+    forest<-dplyr::full_join(univartable,multicox,by="Characteristics")
+    forest[is.na(forest$`HR(95%CI).y`),"HR(95%CI).y"]<- ""
+    forest[is.na(forest$HazardRatio.y),"HazardRatio.y"]<- 1
+    forest
+    forest2<-forest[,2:12]
+    for(i in 1:length(xvname1)){
+      
+      forest2=rbind(forest2[1:min(grep(xvname1[i],forest2[,1]))-1,],
+                    c(xvname1[i],rep("",ncol(forest2)-1)),
+                    forest2[min(grep(xvname1[i],forest2[,1])):nrow(forest2),])
+      
+    }
+    row_name1 <- cbind(c("Characteristics", forest2$Characteristics),c("Unadj.HR(95%CI)",forest2$`HR(95%CI).x`),c("P value", forest2$Pvalue.x))
+    
+    tmp=str_split(row_name1[,1],": ",simplify = T)
+    tmp[tmp[,2]!="",1]=tmp[tmp[,2]!="",2]
+    row_name1[,1]=tmp[,1]
+    row_name2 <- cbind(c("Adj.HR(95%CI)",forest2$`HR(95%CI).y`),c("P value", forest2$Pvalue.y))
+    forest3 <- rbind(rep(NA, 11), forest2)
+    forest3$HazardRatio.x<-as.numeric(forest3$HazardRatio.x)
+    forest3$lower.x<-as.numeric(forest3$lower.x)
+    forest3$upper.x<-as.numeric(forest3$upper.x)
+    
+    forest3$HazardRatio.y<-as.numeric(forest3$HazardRatio.y)
+    forest3$lower.y<-as.numeric(forest3$lower.y)
+    forest3$upper.y<-as.numeric(forest3$upper.y)
+  }
+  
+  if(T){
+    ForestPlot=function(labeltext = row_name1,
+                        new_page = TRUE,
+                        graph.pos = 2,
+                        MLU=forest3[,c("SHR.x", "lower.x", "upper.x")],
+                        text_cex=c(1.1,1.35,1.2),
+                        is.summary=!grepl("vs.",row_name1[,1])){
+      forestplot(labeltext = labeltext,  
+                 MLU, 
+                 is.summary=is.summary,
+                 zero=1,  
+                 graph.pos = graph.pos,  
+                 xlog=T,  
+                 boxsize=0.3,  
+                 fn.ci_norm = fpDrawCircleCI,
+                 ci.vertices = T , 
+                 ci.vertices.height = 0.3,
+                 col=fpColors(box=rc[2],line='#333649',summary="#8B008B",zero = rc[1]), 
+                 ldata.ci=3, 
+                 lwd.ci = 2, 
+                 lty.ci = 1,
+                 grid = structure(c(1), gp =gpar(lty = 2,lwd=3, col = rc[1])), 
+                 line.margin=unit(13,"mm"), 
+                 lineheight=unit(8,"mm"), 
+                 colgap=unit(3,"mm"), 
+                 txt_gp=fpTxtGp(ticks=gpar(cex=text_cex[1]),summary=gpar(cex=text_cex[2]),cex=text_cex[3]),
+                 fontfamily= "Times New Roman",
+                 graphwidth=unit(80,"mm"), 
+                 lwd.xaxis = 1,
+                 hrzl_lines=list("2"=gpar(lty=1,lwd=2)),
+                 new_page = new_page) 
+    }
+    pdf(file=paste0("Forestplot_multivariate_",A,".pdf"),onefile = FALSE,
+        width = 22,             
+        height =10,family="serif") 
+    grid.newpage()
+    borderWidth <- unit(4, "pt")
+    width <- unit(convertX(unit(1, "npc") - borderWidth, unitTo = "npc", valueOnly = TRUE)/2, "npc")
+    
+    pushViewport(viewport(layout = grid.layout(nrow=1, ncol=3,widths = unit.c(width,borderWidth,width/2))))
+    
+    pushViewport(viewport(layout.pos.col = 1))
+    
+    p=ForestPlot(labeltext = row_name1,
+                 new_page = F,
+                 graph.pos = 3,
+                 MLU=forest3[,c("HazardRatio.x", "lower.x", "upper.x")],
+                 text_cex = c(1.3,1.5,1.4),
+                 is.summary=c(T,grepl("ref=",row_name1[,1])[2:nrow(row_name1)]))
+    print(p)
+    upViewport()
+    
+    pushViewport(viewport(layout.pos.col = 3))
+    
+    p1=ForestPlot(labeltext = row_name2,
+                  new_page = F,
+                  graph.pos = 2,
+                  MLU=forest3[,c("HazardRatio.y", "lower.y", "upper.y")],
+                  text_cex = c(1.3,1.5,1.4),
+                  is.summary=c(T,grepl("ref=",row_name1[,1])[2:nrow(row_name1)]))
+    print(p1) 
+    dev.off()
+  }
+  
+  ######################################### TCGA RS   ################################
+if(T){
+  setwd(path_files[1])
+  KMdata=read.csv("TCGA_data.csv",row.names = 1)
+  for(i in colnames(KMdata)){
+  if(is.character(KMdata[,i])){KMdata[,i]=as.factor(KMdata[,i])}
+}
+  var1 <- names(KMdata)[c(3,6:10)];var1
+  setwd(path_files[6])
+  yname1="Survival.time"
+  yname2="Outcome"
+  model2=paste0("Surv(",yname1,",",yname2,")~",var1);model2
+  KM(KMdata,var1[1],A = "TCGA",po=c(40,0.5),lo = c(0.8,0.83),break.time.by =40) 
+}
+if(T){
+  A = "TCGA"
+  xvname2<-""
+  names<-xvname1<-var1
+  data=KMdata
+  surv<-paste0("Surv(",yname1,",",yname2,")~")
+  if(T){
+    univarcox<- function(x){
+      
+      if(x %in% xvname1 ){
+        if (length(table(data[,x]))>5){
+          characteristics=x
+        }
+        else{
+          data[,colnames(data)==x]<-factor(data[,colnames(data)==x])
+          category<-levels(data[,colnames(data)==x])
+          characteristics<-c()
+          for(i in 2:length(category)){
+            characteristics[i-1]<-paste0(x,": ",category[i]," vs. ",category[1])
+          }
+        }
+      }
+      surv<-paste0("Surv(",yname1,",",yname2,")~")
+      formu<-as.formula(paste0(surv,x))
+      unicox<-coxph(formu,data=data)
+      unisum<-summary(unicox)
+      HR<-round(unisum$coefficients[,2],3)
+      Pvalue<-unisum$coefficients[,5]
+      lower<-round(unisum$conf.int[,"lower .95"],3)
+      upper<-round(unisum$conf.int[,"upper .95"],3)
+      CI95<-paste0(round(unisum$conf.int[,c(3,4)],3),collapse = '-') 
+      univarcox<-data.frame("names"=x,
+                            'Characteristics'=characteristics,
+                            'HazardRatio'=HR,
+                            'lower'=lower,
+                            'upper'=upper,
+                            'Pvalue'=ifelse(Pvalue < 0.001, "< 0.001", round(Pvalue,3)))
+      return(univarcox)
+    }
+    
+    (variable_names<-c(xvname1))
+    univar<-lapply(variable_names,univarcox)
+    univartable<-do.call(rbind,lapply(univar,data.frame))
+    univartable$`HR(95%CI)`<-paste0(univartable$HazardRatio,'(',univartable$lower,"-",univartable$upper,')')
+    univartable2<-dplyr::select(univartable,names,Characteristics,`HR(95%CI)`,Pvalue)
+  }
+  
+  if(T){
+    characteristics<-c()
+    characteristics2<-c()
+    for (x in names) {
+      if(x %in% xvname1 ){
+        if (length(table(data[,x]))>5){
+          characteristics=x
+        }
+        else{
+          data[,colnames(data)==x]<-factor(data[,colnames(data)==x])
+          category<-levels(data[,colnames(data)==x])
+          characteristics<-c()
+          for(i in 2:length(category)){
+            characteristics[i-1]<-paste0(x,": ",category[i]," vs. ",category[1])
+          }
+        }
+      }
+      characteristics2<-append(characteristics2,characteristics)
+    }
+  }
+  surv<-paste0("Surv(",yname1,",",yname2,")~")
+  (form<-as.formula(paste0(surv,paste0(names,collapse = '+'))))
+  multicox<-coxph(formula = form,data = data)
+  multisum<-summary(multicox)
+  muHR<-round(multisum$coefficients[,2],3)
+  muPvalue<-multisum$coefficients[,5]
+  muCIdown<-round(multisum$conf.int[,3],3)
+  muCIup<-round(multisum$conf.int[,4],3)
+  muCI<-paste0(muCIdown,'-',muCIup)
+  multicox<-data.frame(
+    'Characteristics'=characteristics2,
+    'HazardRatio'=muHR,
+    'lower'=muCIdown,
+    'upper'=muCIup,
+    'Pvalue'=ifelse(muPvalue < 0.001, "< 0.001", round(muPvalue,3)))
+  rownames(multicox)<-NULL
+  multicox$`HR(95%CI)`<-paste0(multicox$HazardRatio,'(',multicox$lower,"-",multicox$upper,')')
+  multicox2<-dplyr::select(multicox,Characteristics,`HR(95%CI)`,Pvalue)
+}
+  if(T){
+    uni_multi<-dplyr::full_join(univartable2,multicox2,by="Characteristics")
+    uni_multi$characteristics <- as.character(uni_multi$Characteristics)
+    uni_multi2<-uni_multi[,2:6]
+    table_subtitle <- c(NA,"HR (95% CI)","P value","HR (95% CI)","P value")
+    comtable<-rbind(table_subtitle,uni_multi2,stringsAsFactors = F)
+    colnames(comtable)<-c("","Univariate analysis","","Multivariate analysis","")
+    comtable[is.na(comtable)] <- ""
+    str(comtable)
+  }
+  write.csv(comtable,file=paste0("Uni_and_Multivariate_",A,".csv"), quote = F, row.names = F)
+  
+  if(T){
+    forest<-dplyr::full_join(univartable,multicox,by="Characteristics")
+    forest[is.na(forest$`HR(95%CI).y`),"HR(95%CI).y"]<- ""
+    forest[is.na(forest$HazardRatio.y),"HazardRatio.y"]<- 1
+    forest
+    forest2<-forest[,2:12]
+    for(i in 1:length(xvname1)){
+      
+      forest2=rbind(forest2[1:min(grep(xvname1[i],forest2[,1]))-1,],
+                    c(xvname1[i],rep("",ncol(forest2)-1)),
+                    forest2[min(grep(xvname1[i],forest2[,1])):nrow(forest2),])
+      
+    }
+    row_name1 <- cbind(c("Characteristics", forest2$Characteristics),c("Unadj.HR(95%CI)",forest2$`HR(95%CI).x`),c("P value", forest2$Pvalue.x))
+    
+    tmp=str_split(row_name1[,1],": ",simplify = T)
+    tmp[tmp[,2]!="",1]=tmp[tmp[,2]!="",2]
+    row_name1[,1]=tmp[,1]
+    row_name2 <- cbind(c("Adj.HR(95%CI)",forest2$`HR(95%CI).y`),c("P value", forest2$Pvalue.y))
+    forest3 <- rbind(rep(NA, 11), forest2)
+    forest3$HazardRatio.x<-as.numeric(forest3$HazardRatio.x)
+    forest3$lower.x<-as.numeric(forest3$lower.x)
+    forest3$upper.x<-as.numeric(forest3$upper.x)
+    
+    forest3$HazardRatio.y<-as.numeric(forest3$HazardRatio.y)
+    forest3$lower.y<-as.numeric(forest3$lower.y)
+    forest3$upper.y<-as.numeric(forest3$upper.y)
+  }
+  
+  if(T){
+    pdf(file=paste0("Forestplot_multivariate_",A,".pdf"),onefile = FALSE,
+        width = 22,             
+        height =10,family="serif") 
+    grid.newpage()
+    borderWidth <- unit(4, "pt")
+    width <- unit(convertX(unit(1, "npc") - borderWidth, unitTo = "npc", valueOnly = TRUE)/2, "npc")
+    
+    pushViewport(viewport(layout = grid.layout(nrow=1, ncol=3,widths = unit.c(width,borderWidth,width/2))))
+    
+    pushViewport(viewport(layout.pos.col = 1))
+    
+    p=ForestPlot(labeltext = row_name1,
+                 new_page = F,
+                 graph.pos = 3,
+                 MLU=forest3[,c("HazardRatio.x", "lower.x", "upper.x")],
+                 text_cex = c(1.3,1.5,1.4),
+                 is.summary=c(T,grepl("ref=",row_name1[,1])[2:nrow(row_name1)]))
+    print(p)
+    upViewport()
+    
+    pushViewport(viewport(layout.pos.col = 3))
+    
+    p1=ForestPlot(labeltext = row_name2,
+                  new_page = F,
+                  graph.pos = 2,
+                  MLU=forest3[,c("HazardRatio.y", "lower.y", "upper.y")],
+                  text_cex = c(1.3,1.5,1.4),
+                  is.summary=c(T,grepl("ref=",row_name1[,1])[2:nrow(row_name1)]))
+    print(p1) 
+    dev.off()
+  }
+
+  ######################################### ZJU RS   ################################
+  if(T){
+    setwd(path_files[1])
+    KMdata=read.csv("ZJU_data.csv",row.names = 1)
+    for(i in colnames(KMdata)){
+      if(is.character(KMdata[,i])){KMdata[,i]=as.factor(KMdata[,i])}
+    }
+    var1 <- names(KMdata)[-c(9,10)];var1
+    yname1="Survival.time"
+    yname2="Outcome"
+    model2=paste0("Surv(",yname1,",",yname2,")~",var1);model2
+    setwd(path_files[6])
+    KM(KMdata,var1[1],A = "ZJU",po=c(40,0.5),lo = c(0.8,0.83),break.time.by =40) 
+
+}
+if(T){
+  A = "ZJU"
+  xvname2<-""
+  names<-xvname1<-var1
+  data=KMdata
+  surv<-paste0("Surv(",yname1,",",yname2,")~")
+  if(T){
+    univarcox<- function(x){
+      
+      if(x %in% xvname1 ){
+        if (length(table(data[,x]))>5){
+          characteristics=x
+        }
+        else{
+          data[,colnames(data)==x]<-factor(data[,colnames(data)==x])
+          category<-levels(data[,colnames(data)==x])
+          characteristics<-c()
+          for(i in 2:length(category)){
+            characteristics[i-1]<-paste0(x,": ",category[i]," vs. ",category[1])
+          }
+        }
+      }
+      surv<-paste0("Surv(",yname1,",",yname2,")~")
+      formu<-as.formula(paste0(surv,x))
+      unicox<-coxph(formu,data=data)
+      unisum<-summary(unicox)
+      HR<-round(unisum$coefficients[,2],3)
+      Pvalue<-unisum$coefficients[,5]
+      lower<-round(unisum$conf.int[,"lower .95"],3)
+      upper<-round(unisum$conf.int[,"upper .95"],3)
+      CI95<-paste0(round(unisum$conf.int[,c(3,4)],3),collapse = '-') 
+      univarcox<-data.frame("names"=x,
+                            'Characteristics'=characteristics,
+                            'HazardRatio'=HR,
+                            'lower'=lower,
+                            'upper'=upper,
+                            'Pvalue'=ifelse(Pvalue < 0.001, "< 0.001", round(Pvalue,3)))
+      return(univarcox)
+    }
+    
+    (variable_names<-c(xvname1))
+    univar<-lapply(variable_names,univarcox)
+    univartable<-do.call(rbind,lapply(univar,data.frame))
+    univartable$`HR(95%CI)`<-paste0(univartable$HazardRatio,'(',univartable$lower,"-",univartable$upper,')')
+    univartable2<-dplyr::select(univartable,names,Characteristics,`HR(95%CI)`,Pvalue)
+  }
+  
+  if(T){
+    characteristics<-c()
+    characteristics2<-c()
+    for (x in names) {
+      if(x %in% xvname1 ){
+        if (length(table(data[,x]))>5){
+          characteristics=x
+        }
+        else{
+          data[,colnames(data)==x]<-factor(data[,colnames(data)==x])
+          category<-levels(data[,colnames(data)==x])
+          characteristics<-c()
+          for(i in 2:length(category)){
+            characteristics[i-1]<-paste0(x,": ",category[i]," vs. ",category[1])
+          }
+        }
+      }
+      characteristics2<-append(characteristics2,characteristics)
+    }
+  }
+  surv<-paste0("Surv(",yname1,",",yname2,")~")
+  (form<-as.formula(paste0(surv,paste0(names,collapse = '+'))))
+  multicox<-coxph(formula = form,data = data)
+  multisum<-summary(multicox)
+  muHR<-round(multisum$coefficients[,2],3)
+  muPvalue<-multisum$coefficients[,5]
+  muCIdown<-round(multisum$conf.int[,3],3)
+  muCIup<-round(multisum$conf.int[,4],3)
+  muCI<-paste0(muCIdown,'-',muCIup)
+  multicox<-data.frame(
+    'Characteristics'=characteristics2,
+    'HazardRatio'=muHR,
+    'lower'=muCIdown,
+    'upper'=muCIup,
+    'Pvalue'=ifelse(muPvalue < 0.001, "< 0.001", round(muPvalue,3)))
+  rownames(multicox)<-NULL
+  multicox$`HR(95%CI)`<-paste0(multicox$HazardRatio,'(',multicox$lower,"-",multicox$upper,')')
+  multicox2<-dplyr::select(multicox,Characteristics,`HR(95%CI)`,Pvalue)
+}
+  if(T){
+    uni_multi<-dplyr::full_join(univartable2,multicox2,by="Characteristics")
+    uni_multi$characteristics <- as.character(uni_multi$Characteristics)
+    uni_multi2<-uni_multi[,2:6]
+    table_subtitle <- c(NA,"HR (95% CI)","P value","HR (95% CI)","P value")
+    comtable<-rbind(table_subtitle,uni_multi2,stringsAsFactors = F)
+    colnames(comtable)<-c("","Univariate analysis","","Multivariate analysis","")
+    comtable[is.na(comtable)] <- ""
+    str(comtable)
+  }
+  write.csv(comtable,file=paste0("Uni_and_Multivariate_",A,".csv"), quote = F, row.names = F)
+  
+  if(T){
+    forest<-dplyr::full_join(univartable,multicox,by="Characteristics")
+    forest[is.na(forest$`HR(95%CI).y`),"HR(95%CI).y"]<- ""
+    forest[is.na(forest$HazardRatio.y),"HazardRatio.y"]<- 1
+    forest
+    forest2<-forest[,2:12]
+    for(i in 1:length(xvname1)){
+      
+      forest2=rbind(forest2[1:min(grep(xvname1[i],forest2[,1]))-1,],
+                    c(xvname1[i],rep("",ncol(forest2)-1)),
+                    forest2[min(grep(xvname1[i],forest2[,1])):nrow(forest2),])
+      
+    }
+    row_name1 <- cbind(c("Characteristics", forest2$Characteristics),c("Unadj.HR(95%CI)",forest2$`HR(95%CI).x`),c("P value", forest2$Pvalue.x))
+    
+    tmp=str_split(row_name1[,1],": ",simplify = T)
+    tmp[tmp[,2]!="",1]=tmp[tmp[,2]!="",2]
+    row_name1[,1]=tmp[,1]
+    row_name2 <- cbind(c("Adj.HR(95%CI)",forest2$`HR(95%CI).y`),c("P value", forest2$Pvalue.y))
+    forest3 <- rbind(rep(NA, 11), forest2)
+    forest3$HazardRatio.x<-as.numeric(forest3$HazardRatio.x)
+    forest3$lower.x<-as.numeric(forest3$lower.x)
+    forest3$upper.x<-as.numeric(forest3$upper.x)
+    
+    forest3$HazardRatio.y<-as.numeric(forest3$HazardRatio.y)
+    forest3$lower.y<-as.numeric(forest3$lower.y)
+    forest3$upper.y<-as.numeric(forest3$upper.y)
+  }
+  
+  if(T){
+    pdf(file=paste0("Forestplot_multivariate_",A,".pdf"),onefile = FALSE,
+        width = 22,             
+        height =10,family="serif") 
+    grid.newpage()
+    borderWidth <- unit(4, "pt")
+    width <- unit(convertX(unit(1, "npc") - borderWidth, unitTo = "npc", valueOnly = TRUE)/2, "npc")
+    
+    pushViewport(viewport(layout = grid.layout(nrow=1, ncol=3,widths = unit.c(width,borderWidth,width/2))))
+    
+    pushViewport(viewport(layout.pos.col = 1))
+    
+    p=ForestPlot(labeltext = row_name1,
+                 new_page = F,
+                 graph.pos = 3,
+                 MLU=forest3[,c("HazardRatio.x", "lower.x", "upper.x")],
+                 text_cex = c(1.3,1.5,1.4),
+                 is.summary=c(T,grepl("ref=",row_name1[,1])[2:nrow(row_name1)]))
+    print(p)
+    upViewport()
+    
+    pushViewport(viewport(layout.pos.col = 3))
+    
+    p1=ForestPlot(labeltext = row_name2,
+                  new_page = F,
+                  graph.pos = 2,
+                  MLU=forest3[,c("HazardRatio.y", "lower.y", "upper.y")],
+                  text_cex = c(1.3,1.5,1.4),
+                  is.summary=c(T,grepl("ref=",row_name1[,1])[2:nrow(row_name1)]))
+    print(p1) 
+    dev.off()
+  }
+
+
+  ###### save R.data ##################
+  setwd(pathF)
+  save.image(file = paste0(path_result,".RData"))
+  
